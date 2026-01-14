@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>水果忍者 - Fruit Ninja</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #ffffff 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            position: relative;
+            width: 100%;
+            max-width: 900px;
+            height: 650px;
+            background: linear-gradient(to bottom, #4A90A4 0%, #2E5A6B 50%, #1D3F4D 100%);
+            border-radius: 10px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            overflow: hidden;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        .game-header {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            right: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .score-panel {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 12px 20px;
+            border-radius: 25px;
+            display: flex;
+            gap: 25px;
+            pointer-events: auto;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .score-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .score-label {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.8);
+            margin-bottom: 3px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .score-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .lives-container {
+            display: flex;
+            gap: 8px;
+            pointer-events: auto;
+        }
+
+        .life-icon {
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle at 30% 30%, #FF6B6B, #C0392B);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+            border: 3px solid rgba(255, 255, 255, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .life-icon.lost {
+            background: radial-gradient(circle at 30% 30%, #666, #333);
+            transform: scale(0.7);
+            opacity: 0.4;
+            border-color: rgba(255, 255, 255, 0.2);
+        }
+
+        .combo-display {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 80px;
+            font-weight: bold;
+            color: #FFD700;
+            text-shadow: 0 0 30px rgba(255, 215, 0, 1),
+                         0 0 60px rgba(255, 215, 0, 0.8),
+                         3px 3px 6px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 100;
+            opacity: 0;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .combo-display.show {
+            animation: comboPopup 1s ease-out forwards;
+        }
+
+        @keyframes comboPopup {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(0.3);
+            }
+            30% {
+                opacity: 1;
+                transform: translate(-50%, -50%) scale(1.3);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) scale(1);
+            }
+        }
+
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-content {
+            background: linear-gradient(135deg, #2E5A6B 0%, #1D3F4D 100%);
+            padding: 50px;
+            border-radius: 20px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            max-width: 500px;
+            border: 3px solid rgba(255, 255, 255, 0.2);
+            animation: modalSlideIn 0.5s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(-50px) scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        .modal h2 {
+            font-size: 48px;
+            margin-bottom: 20px;
+            color: #FFD700;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .modal p {
+            font-size: 18px;
+            color: rgba(255, 255, 255, 0.9);
+            margin-bottom: 30px;
+        }
+
+        .difficulty-selector {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin: 25px 0;
+            flex-wrap: wrap;
+        }
+
+        .difficulty-btn {
+            background: linear-gradient(135deg, #3A7CA5 0%, #2E5A6B 100%);
+            color: white;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            padding: 15px 35px;
+            font-size: 18px;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            font-weight: bold;
+            font-family: 'Arial', sans-serif;
+        }
+
+        .difficulty-btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .difficulty-btn.active {
+            border-color: #FFD700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+            transform: scale(1.05);
+        }
+
+        .difficulty-btn.easy.active {
+            background: linear-gradient(135deg, #56AB2F 0%, #3A7F1F 100%);
+            border-color: #7CFC00;
+        }
+
+        .difficulty-btn.medium.active {
+            background: linear-gradient(135deg, #4A90A4 0%, #2E5A6B 100%);
+            border-color: #87CEEB;
+        }
+
+        .difficulty-btn.hard.active {
+            background: linear-gradient(135deg, #E74C3C 0%, #C0392B 100%);
+            border-color: #FF6B6B;
+        }
+
+        .difficulty-info {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            text-align: left;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .difficulty-info h3 {
+            color: #FFD700;
+            font-size: 20px;
+            margin-bottom: 15px;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .difficulty-info p {
+            font-size: 15px;
+            color: rgba(255, 255, 255, 0.9);
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+            color: #1D3F4D;
+            border: none;
+            padding: 18px 50px;
+            font-size: 22px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.4);
+            font-weight: bold;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .btn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 30px rgba(255, 215, 0, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #4A90A4 0%, #2E5A6B 100%);
+            color: white;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            margin-top: 15px;
+        }
+
+        .final-score {
+            font-size: 72px;
+            font-weight: bold;
+            color: #FFD700;
+            margin: 20px 0;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.5);
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        .background-pattern {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            opacity: 0.05;
+            background-image:
+                repeating-linear-gradient(45deg, transparent, transparent 35px, rgba(255,255,255,0.1) 35px, rgba(255,255,255,0.1) 70px);
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div class="background-pattern"></div>
+
+        <div class="game-header">
+            <div class="score-panel">
+                <div class="score-item">
+                    <div class="score-label">得分</div>
+                    <div class="score-value" id="score">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">连击</div>
+                    <div class="score-value" id="combo">0</div>
+                </div>
+                <div class="score-item">
+                    <div class="score-label">时间</div>
+                    <div class="score-value" id="timer">02:00</div>
+                </div>
+            </div>
+            <div class="lives-container" id="lives">
+                <div class="life-icon">❌</div>
+                <div class="life-icon">❌</div>
+                <div class="life-icon">❌</div>
+            </div>
+        </div>
+
+        <div class="combo-display" id="comboDisplay"></div>
+
+        <!-- Start Modal -->
+        <div class="modal show" id="startModal">
+            <div class="modal-content">
+                <h2>🍎 水果忍者 🍊</h2>
+                <p>选择难度开始游戏</p>
+
+                <div class="difficulty-selector">
+                    <button class="difficulty-btn easy active" onclick="setDifficulty('easy')">简单</button>
+                    <button class="difficulty-btn medium" onclick="setDifficulty('medium')">一般</button>
+                    <button class="difficulty-btn hard" onclick="setDifficulty('hard')">困难</button>
+                </div>
+
+                <div class="difficulty-info" id="difficultyInfo">
+                    <h3 style="color: #7CFC00;">🌟 简单模式</h3>
+                    <p>✨ 没有炸弹，尽情切割</p>
+                    <p>🐌 水果移动很慢</p>
+                    <p>❤️ 不会扣除生命</p>
+                    <p>🎉 经常批量掉落，容易连击</p>
+                    <p>👶 适合小朋友和初学者</p>
+                </div>
+
+                <button class="btn" onclick="startGame()">开始游戏</button>
+            </div>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div class="modal" id="gameOverModal">
+            <div class="modal-content">
+                <h2>游戏结束</h2>
+                <p>你的得分</p>
+                <div class="final-score" id="finalScore">0</div>
+                <p id="gameOverMessage" style="font-size: 20px; font-weight: bold;"></p>
+                <button class="btn" onclick="startGame()">再来一局</button>
+                <button class="btn btn-secondary" onclick="backToMenu()">选择难度</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Game Configuration
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        function resizeCanvas() {
+            const container = document.querySelector('.game-container');
+            canvas.width = container.offsetWidth;
+            canvas.height = container.offsetHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Game State
+        let gameRunning = false;
+        let score = 0;
+        let lives = 3;
+        let combo = 0;
+        let lastSliceTime = 0;
+        let fruits = [];
+        let particles = [];
+        let sliceTrail = [];
+        let mouseX = 0;
+        let mouseY = 0;
+        let isMouseDown = false;
+        let gameLoopId = null;
+        let spawnIntervalId = null;
+        let currentDifficulty = 'easy';
+        let timeLeft = 120; // 2分钟 = 120秒
+        let timerIntervalId = null;
+
+        // Difficulty Configuration
+        const DIFFICULTY_CONFIG = {
+            easy: {
+                name: '简单',
+                bombProbability: 0,
+                spawnInterval: 1200,  // 从2500减少到1200，掉落更频繁
+                velocityMultiplier: 0.5,
+                fruitSize: 65,
+                loseLives: false,
+                color: '#7CFC00'
+            },
+            medium: {
+                name: '一般',
+                bombProbability: 0.1,
+                spawnInterval: 900,   // 从1800减少到900
+                velocityMultiplier: 0.8,
+                fruitSize: 55,
+                loseLives: true,
+                color: '#87CEEB'
+            },
+            hard: {
+                name: '困难',
+                bombProbability: 0.25,
+                spawnInterval: 700,   // 从1200减少到700
+                velocityMultiplier: 1.0,
+                fruitSize: 50,
+                loseLives: true,
+                color: '#FF6B6B'
+            }
+        };
+
+        // Fruit Types
+        const FRUIT_TYPES = [
+            { emoji: '🍎', color: '#FF6B6B', points: 10 },
+            { emoji: '🍊', color: '#FFA500', points: 10 },
+            { emoji: '🍋', color: '#FFD700', points: 10 },
+            { emoji: '🍇', color: '#9B59B6', points: 10 },
+            { emoji: '🍓', color: '#E74C3C', points: 10 },
+            { emoji: '🍑', color: '#F39C12', points: 10 },
+            { emoji: '🍍', color: '#F1C40F', points: 15 },
+            { emoji: '🥝', color: '#27AE60', points: 15 },
+            { emoji: '🍉', color: '#E74C3C', points: 15 },
+            { emoji: '🍒', color: '#C0392B', points: 15 }
+        ];
+
+        const BOMB = { emoji: '💣', color: '#333333' };
+
+        // Game Elements
+        class Fruit {
+            constructor(x, y, velocityX, velocityY, rotation, type, size) {
+                this.x = x;
+                this.y = y;
+                this.velocityX = velocityX;
+                this.velocityY = velocityY;
+                this.rotation = rotation;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.15;
+                this.type = type;
+                this.sliced = false;
+                this.sliceAngle = 0;
+                this.size = size || 55;
+                this.gravity = 0.25;
+            }
+
+            update() {
+                this.velocityY += this.gravity;
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+                this.rotation += this.rotationSpeed;
+
+                if (this.y > canvas.height + 60 && !this.sliced) {
+                    return 'missed';
+                }
+                return 'active';
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                ctx.font = `${this.size}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.type.emoji, 0, 0);
+
+                ctx.restore();
+            }
+
+            drawSliced() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+
+                const offset = 12;
+                const angle1 = -0.4;
+                const angle2 = 0.4;
+
+                ctx.save();
+                ctx.rotate(angle1);
+                ctx.translate(-offset, 0);
+                ctx.font = `${this.size * 0.75}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.globalAlpha = 0.8;
+                ctx.fillText(this.type.emoji, 0, 0);
+                ctx.restore();
+
+                ctx.save();
+                ctx.rotate(angle2);
+                ctx.translate(offset, 0);
+                ctx.font = `${this.size * 0.75}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.globalAlpha = 0.8;
+                ctx.fillText(this.type.emoji, 0, 0);
+                ctx.restore();
+
+                ctx.restore();
+            }
+
+            checkSlice(x, y) {
+                const distance = Math.sqrt((x - this.x) ** 2 + (y - this.y) ** 2);
+                return distance < this.size / 2;
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 10 + 5;
+                this.velocityX = (Math.random() - 0.5) * 12;
+                this.velocityY = (Math.random() - 0.5) * 12;
+                this.gravity = 0.35;
+                this.life = 1;
+                this.decay = Math.random() * 0.025 + 0.015;
+            }
+
+            update() {
+                this.velocityY += this.gravity;
+                this.x += this.velocityX;
+                this.y += this.velocityY;
+                this.life -= this.decay;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // Set difficulty
+        function setDifficulty(difficulty) {
+            currentDifficulty = difficulty;
+
+            document.querySelectorAll('.difficulty-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            document.querySelector(`.difficulty-btn.${difficulty}`).classList.add('active');
+
+            const config = DIFFICULTY_CONFIG[difficulty];
+            const infoHtml = `
+                <h3 style="color: ${config.color};">
+                    ${difficulty === 'easy' ? '🌟 简单模式' : difficulty === 'medium' ? '⚡ 一般模式' : '🔥 困难模式'}
+                </h3>
+                <p>${difficulty === 'easy' ? '✨' : '💣'} ${difficulty === 'easy' ? '没有炸弹，尽情切割' : difficulty === 'medium' ? '少量炸弹出现' : '大量炸弹出现'}</p>
+                <p>${difficulty === 'easy' ? '🐌' : '🚶'} ${difficulty === 'easy' ? '水果移动很慢' : difficulty === 'medium' ? '水果速度适中' : '水果速度很快'}</p>
+                <p>${difficulty === 'easy' ? '❤️' : '💔'} ${difficulty === 'easy' ? '不会扣除生命' : '漏掉水果扣生命'}</p>
+                <p>${difficulty === 'easy' ? '🎉' : '📊'} ${difficulty === 'easy' ? '经常批量掉落，容易连击' : difficulty === 'medium' ? '偶尔批量掉落' : '单个掉落'}</p>
+                <p>👥 ${difficulty === 'easy' ? '适合小朋友和初学者' : difficulty === 'medium' ? '适合有经验的玩家' : '挑战你的极限'}</p>
+            `;
+            document.getElementById('difficultyInfo').innerHTML = infoHtml;
+        }
+
+        // Spawn fruit
+        function spawnFruit() {
+            const config = DIFFICULTY_CONFIG[currentDifficulty];
+            const x = Math.random() * (canvas.width - 120) + 60;
+            const y = -60;
+            const velocityX = (Math.random() - 0.5) * 2.5 * config.velocityMultiplier;
+            const velocityY = (Math.random() * 2 + 1.5) * config.velocityMultiplier;
+
+            const isBomb = Math.random() < config.bombProbability;
+            const type = isBomb ? BOMB : FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+            const rotation = Math.random() * Math.PI * 2;
+
+            fruits.push(new Fruit(x, y, velocityX, velocityY, rotation, type, config.fruitSize));
+        }
+
+        // Create slice particles
+        function createSliceParticles(x, y, color) {
+            for (let i = 0; i < 18; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // Handle slice
+        function handleSlice(x, y) {
+            if (!gameRunning) return;
+
+            const now = Date.now();
+            sliceTrail.push({ x, y, time: now });
+            if (sliceTrail.length > 12) {
+                sliceTrail.shift();
+            }
+
+            fruits.forEach(fruit => {
+                if (!fruit.sliced && fruit.checkSlice(x, y)) {
+                    fruit.sliced = true;
+                    fruit.sliceAngle = Math.atan2(y - fruit.y, x - fruit.x);
+
+                    if (fruit.type === BOMB) {
+                        score = Math.max(0, score - 10);
+                        combo = 0;
+                        createSliceParticles(fruit.x, fruit.y, '#333333');
+                        playSound('bomb');
+                    } else {
+                        const timeSinceLastSlice = now - lastSliceTime;
+                        if (timeSinceLastSlice < 500) {
+                            combo++;
+                        } else {
+                            combo = 1;
+                        }
+                        lastSliceTime = now;
+
+                        const comboMultiplier = Math.min(combo, 10);
+                        const points = fruit.type.points * comboMultiplier;
+                        score += points;
+
+                        if (combo >= 3) {
+                            showCombo(combo);
+                        }
+
+                        createSliceParticles(fruit.x, fruit.y, fruit.type.color);
+                        playSound('slice');
+                    }
+
+                    updateUI();
+                }
+            });
+        }
+
+        // Show combo
+        function showCombo(comboCount) {
+            const comboDisplay = document.getElementById('comboDisplay');
+            comboDisplay.textContent = `${comboCount}x`;
+            comboDisplay.classList.remove('show');
+            void comboDisplay.offsetWidth;
+            comboDisplay.classList.add('show');
+        }
+
+        // Play sound
+        function playSound(type) {
+            try {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const oscillator = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                if (type === 'slice') {
+                    oscillator.frequency.setValueAtTime(900, audioCtx.currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.12);
+                } else if (type === 'bomb') {
+                    oscillator.frequency.setValueAtTime(180, audioCtx.currentTime);
+                    oscillator.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.35);
+                }
+
+                gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+
+                oscillator.start(audioCtx.currentTime);
+                oscillator.stop(audioCtx.currentTime + 0.2);
+            } catch (e) {}
+        }
+
+        // Update UI
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('combo').textContent = combo;
+
+            // 更新倒计时显示
+            const minutes = Math.floor(timeLeft / 60);
+            const seconds = timeLeft % 60;
+            document.getElementById('timer').textContent =
+                String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+
+            // 时间快到时改变颜色
+            const timerElement = document.getElementById('timer');
+            if (timeLeft <= 10) {
+                timerElement.style.color = '#FF6B6B'; // 红色警告
+            } else if (timeLeft <= 30) {
+                timerElement.style.color = '#FFD700'; // 金色提醒
+            } else {
+                timerElement.style.color = '#FFD700'; // 默认金色
+            }
+
+            const livesContainer = document.getElementById('lives');
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < 3; i++) {
+                const life = document.createElement('div');
+                life.className = 'life-icon' + (i >= lives ? ' lost' : '');
+                life.textContent = '❌';
+                livesContainer.appendChild(life);
+            }
+        }
+
+        // Draw slice trail
+        function drawSliceTrail() {
+            if (sliceTrail.length < 2) return;
+
+            ctx.beginPath();
+            ctx.moveTo(sliceTrail[0].x, sliceTrail[0].y);
+
+            for (let i = 1; i < sliceTrail.length; i++) {
+                ctx.lineTo(sliceTrail[i].x, sliceTrail[i].y);
+            }
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+            ctx.lineWidth = 6;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+
+            ctx.strokeStyle = 'rgba(255, 215, 0, 0.7)';
+            ctx.lineWidth = 10;
+            ctx.stroke();
+        }
+
+        // Game loop
+        function gameLoopFn() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const config = DIFFICULTY_CONFIG[currentDifficulty];
+
+            fruits = fruits.filter(fruit => {
+                const status = fruit.update();
+
+                if (status === 'missed' && fruit.type !== BOMB && config.loseLives) {
+                    lives--;
+                    combo = 0;
+                    updateUI();
+
+                    if (lives <= 0) {
+                        gameOver();
+                    }
+                    return false;
+                }
+
+                if (fruit.sliced) {
+                    fruit.drawSliced();
+                    if (fruit.y > canvas.height + 120) {
+                        return false;
+                    }
+                } else {
+                    fruit.draw();
+                }
+
+                return status === 'active' || fruit.sliced;
+            });
+
+            particles = particles.filter(particle => {
+                particle.update();
+                particle.draw();
+                return particle.life > 0;
+            });
+
+            drawSliceTrail();
+
+            gameLoopId = requestAnimationFrame(gameLoopFn);
+        }
+
+        // Start game
+        function startGame() {
+            const config = DIFFICULTY_CONFIG[currentDifficulty];
+
+            score = 0;
+            lives = 3;
+            combo = 0;
+            lastSliceTime = 0;
+            timeLeft = 120; // 重置时间为2分钟
+            fruits = [];
+            particles = [];
+            sliceTrail = [];
+            gameRunning = true;
+
+            updateUI();
+
+            document.getElementById('startModal').classList.remove('show');
+            document.getElementById('gameOverModal').classList.remove('show');
+
+            // 启动倒计时定时器
+            if (timerIntervalId) clearInterval(timerIntervalId);
+            timerIntervalId = setInterval(() => {
+                if (gameRunning) {
+                    timeLeft--;
+                    updateUI();
+
+                    if (timeLeft <= 0) {
+                        // 时间到了，游戏结束
+                        gameOver();
+                    }
+                }
+            }, 1000);
+
+            if (spawnIntervalId) clearInterval(spawnIntervalId);
+            spawnIntervalId = setInterval(() => {
+                if (gameRunning) {
+                    spawnFruit();
+
+                    // 根据难度决定是否批量生成
+                    if (currentDifficulty === 'easy') {
+                        // 简单模式：60%概率额外生成1-2个水果
+                        if (Math.random() < 0.6) {
+                            const extraFruits = Math.random() < 0.5 ? 1 : 2;
+                            for (let i = 0; i < extraFruits; i++) {
+                                setTimeout(() => spawnFruit(), i * 100);
+                            }
+                        }
+                    } else if (currentDifficulty === 'medium') {
+                        // 一般模式：25%概率额外生成1个水果
+                        if (Math.random() < 0.25) {
+                            setTimeout(() => spawnFruit(), 100);
+                        }
+                    }
+                    // 困难模式：不额外生成，保持挑战性
+                }
+            }, config.spawnInterval);
+
+            if (gameLoopId) cancelAnimationFrame(gameLoopId);
+            gameLoopFn();
+        }
+
+        // Game over
+        function gameOver() {
+            gameRunning = false;
+            if (spawnIntervalId) clearInterval(spawnIntervalId);
+            if (timerIntervalId) clearInterval(timerIntervalId);
+
+            document.getElementById('finalScore').textContent = score;
+
+            let message = '再接再厉！';
+            if (score >= 500) message = '太棒了！🎉';
+            else if (score >= 300) message = '很厉害！👏';
+            else if (score >= 100) message = '不错哦！👍';
+            else if (timeLeft <= 0) message = '时间到！' + message;
+
+            document.getElementById('gameOverMessage').textContent = message;
+            document.getElementById('gameOverModal').classList.add('show');
+        }
+
+        // Back to menu
+        function backToMenu() {
+            document.getElementById('gameOverModal').classList.remove('show');
+            document.getElementById('startModal').classList.add('show');
+        }
+
+        // Event Listeners
+        canvas.addEventListener('mousedown', (e) => {
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            handleSlice(mouseX, mouseY);
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isMouseDown) return;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+            handleSlice(mouseX, mouseY);
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isMouseDown = false;
+            sliceTrail = [];
+        });
+
+        canvas.addEventListener('mouseleave', () => {
+            isMouseDown = false;
+            sliceTrail = [];
+        });
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isMouseDown = true;
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = touch.clientX - rect.left;
+            mouseY = touch.clientY - rect.top;
+            handleSlice(mouseX, mouseY);
+        });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!isMouseDown) return;
+            const rect = canvas.getBoundingClientRect();
+            const touch = e.touches[0];
+            mouseX = touch.clientX - rect.left;
+            mouseY = touch.clientY - rect.top;
+            handleSlice(mouseX, mouseY);
+        });
+
+        canvas.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            isMouseDown = false;
+            sliceTrail = [];
+        });
+
+        setInterval(() => {
+            const now = Date.now();
+            sliceTrail = sliceTrail.filter(point => now - point.time < 150);
+        }, 50);
+
+        updateUI();
+    </script>
+</body>
+</html>
